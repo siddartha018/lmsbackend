@@ -1,0 +1,154 @@
+import express, { Request, Response } from 'express';
+import { prisma } from '../lib/prisma';
+import { body, param, validationResult } from 'express-validator';
+
+const router = express.Router();
+
+// Get all courses
+router.get('/', async (req: Request, res: Response) => {
+  try {
+    const courses = await prisma.course.findMany({
+      include: {
+        subtopics: {
+          include: {
+            subSubtopics: true,
+          },
+        },
+        enrollments: true,
+      },
+    });
+    res.json(courses);
+  } catch (error) {
+    console.error('Error fetching courses:', error);
+    res.status(500).json({ error: 'Error fetching courses' });
+  }
+});
+
+// Get single course
+router.get('/:id', async (req: Request, res: Response) => {
+  try {
+    const course = await prisma.course.findUnique({
+      where: { id: parseInt(req.params.id) },
+      include: {
+        subtopics: {
+          include: {
+            subSubtopics: true,
+          },
+        },
+        enrollments: true,
+      },
+    });
+
+    if (!course) {
+      return res.status(404).json({ error: 'Course not found' });
+    }
+
+    res.json(course);
+  } catch (error) {
+    console.error('Error fetching course:', error);
+    res.status(500).json({ error: 'Error fetching course' });
+  }
+});
+
+// Create course
+router.post('/', [
+  body('title').notEmpty().withMessage('Title is required'),
+  body('description').optional(),
+  body('price').optional().isFloat({ min: 0 }).withMessage('Price must be a positive number'),
+  body('isPremium').optional().isBoolean().withMessage('isPremium must be a boolean'),
+], async (req: Request, res: Response) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.status(400).json({ errors: errors.array() });
+  }
+
+  try {
+    const { title, description, price, isPremium } = req.body;
+
+    const course = await prisma.course.create({
+      data: {
+        title,
+        description,
+        price: price ? parseFloat(price) : null,
+        isPremium: isPremium || false,
+      },
+      include: {
+        subtopics: {
+          include: {
+            subSubtopics: true,
+          },
+        },
+        enrollments: true,
+      },
+    });
+
+    res.status(201).json(course);
+  } catch (error) {
+    console.error('Error creating course:', error);
+    res.status(500).json({ error: 'Error creating course' });
+  }
+});
+
+// Update course
+router.put('/:id', [
+  param('id').isInt().withMessage('Invalid course ID'),
+  body('title').notEmpty().withMessage('Title is required'),
+  body('description').optional(),
+  body('price').optional().isFloat({ min: 0 }).withMessage('Price must be a positive number'),
+  body('isPremium').optional().isBoolean().withMessage('isPremium must be a boolean'),
+], async (req: Request, res: Response) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.status(400).json({ errors: errors.array() });
+  }
+
+  try {
+    const { title, description, price, isPremium } = req.body;
+
+    const course = await prisma.course.update({
+      where: { id: parseInt(req.params.id) },
+      data: {
+        title,
+        description,
+        price: price ? parseFloat(price) : null,
+        isPremium: isPremium || false,
+      },
+      include: {
+        subtopics: {
+          include: {
+            subSubtopics: true,
+          },
+        },
+        enrollments: true,
+      },
+    });
+
+    res.json(course);
+  } catch (error) {
+    console.error('Error updating course:', error);
+    res.status(500).json({ error: 'Error updating course' });
+  }
+});
+
+// Delete course
+router.delete('/:id', [
+  param('id').isInt().withMessage('Invalid course ID'),
+], async (req: Request, res: Response) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.status(400).json({ errors: errors.array() });
+  }
+
+  try {
+    await prisma.course.delete({
+      where: { id: parseInt(req.params.id) },
+    });
+
+    res.json({ message: 'Course deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting course:', error);
+    res.status(500).json({ error: 'Error deleting course' });
+  }
+});
+
+export default router;
