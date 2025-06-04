@@ -395,22 +395,36 @@ router.get('/:id/leaderboard', async (req, res) => {
 // Global leaderboard (sum of all assessment scores)
 router.get('/global/leaderboard', async (req, res) => {
   try {
-    const scores = await prisma.userScore.groupBy({
+    const leaderboard = await prisma.userScore.groupBy({
       by: ['userId'],
       _sum: { score: true },
+      _count: { assessmentId: true },
+      orderBy: { _sum: { score: 'desc' } },
     });
-    // Fetch user emails
-    const userIds = scores.map(s => s.userId);
-    const users = await prisma.user.findMany({
-      where: { id: { in: userIds } },
-      select: { id: true, email: true },
-    });
-    const userMap = Object.fromEntries(users.map(u => [u.id, u.email]));
-    const ranked = scores
-      .map(s => ({ userId: s.userId, email: userMap[s.userId], totalScore: s._sum.score || 0 }))
-      .sort((a, b) => b.totalScore - a.totalScore)
-      .map((s, i) => ({ ...s, rank: i + 1 }));
-    res.json(ranked);
+
+    const leaderboardWithUsers = await Promise.all(
+      leaderboard.map(async (entry) => {
+        const user = await prisma.user.findUnique({
+          where: { id: entry.userId },
+          select: { email: true, role: true },
+        });
+
+        const totalScore = entry._sum.score || 0;
+        const assessmentCount = entry._count.assessmentId;
+        const averageScore = assessmentCount > 0 ? Math.round(totalScore / assessmentCount) : 0;
+
+        return {
+          userId: entry.userId,
+          userEmail: user?.email || '',
+          userRole: user?.role || 'student',
+          totalScore,
+          assessmentCount,
+          averageScore,
+        };
+      })
+    );
+
+    res.json(leaderboardWithUsers);
   } catch (error) {
     console.error('Error fetching global leaderboard:', error);
     res.status(500).json({ error: 'Error fetching global leaderboard' });
