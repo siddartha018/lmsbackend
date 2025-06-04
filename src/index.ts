@@ -13,7 +13,6 @@ import enrollmentsRouter from './routes/enrollments';
 import hackathonsRouter from './routes/hackathons';
 import topicsRouter from './routes/topics';
 import usersRouter from './routes/users';
-import paymentsRouter from './routes/payments';
 import teacherRequestsRouter from './routes/teacherRequests';
 import enrollmentRequestsRouter from './routes/enrollmentRequests';
 import studentProfileRouter from './routes/studentProfile';
