@@ -3,6 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import dotenv from 'dotenv';
+import { PrismaClient } from '@prisma/client';
 import { prisma } from './lib/prisma';
 
 // Import routes
@@ -12,12 +13,19 @@ import enrollmentsRouter from './routes/enrollments';
 import hackathonsRouter from './routes/hackathons';
 import topicsRouter from './routes/topics';
 import usersRouter from './routes/users';
+import paymentsRouter from './routes/payments';
+import teacherRequestsRouter from './routes/teacherRequests';
+import enrollmentRequestsRouter from './routes/enrollmentRequests';
+import studentProfileRouter from './routes/studentProfile';
+import teacherProfileRouter from './routes/teacherProfile';
+import teamsRouter from './routes/teams';
 
 // Load environment variables
 dotenv.config();
 
 // Initialize Express app
 const app = express();
+const prismaClient = new PrismaClient();
 
 // Middleware
 app.use(helmet()); // Security headers
@@ -50,6 +58,12 @@ app.use('/api/enrollments', enrollmentsRouter);
 app.use('/api/hackathons', hackathonsRouter);
 app.use('/api/topics', topicsRouter);
 app.use('/api/users', usersRouter);
+app.use('/api/payments', paymentsRouter);
+app.use('/api/teacher-requests', teacherRequestsRouter);
+app.use('/api/enrollment-requests', enrollmentRequestsRouter);
+app.use('/api/student-profile', studentProfileRouter);
+app.use('/api/teacher-profile', teacherProfileRouter);
+app.use('/api/teams', teamsRouter);
 
 // Global error handling middleware 
 app.use((err: Error, req: express.Request, res: express.Response, next: express.NextFunction) => {
@@ -61,4 +75,6 @@ app.use((err: Error, req: express.Request, res: express.Response, next: express.
 const PORT = process.env.PORT || 3001;
 app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
-}); 
+});
+
+export { prisma }; 

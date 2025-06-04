@@ -36,6 +36,9 @@ router.get('/:id', async (req: Request, res: Response) => {
           },
         },
         enrollments: true,
+        createdBy: {
+          select: { email: true, id: true }
+        },
       },
     });
 
@@ -56,6 +59,7 @@ router.post('/', [
   body('description').optional(),
   body('price').optional().isFloat({ min: 0 }).withMessage('Price must be a positive number'),
   body('isPremium').optional().isBoolean().withMessage('isPremium must be a boolean'),
+  body('createdById').isString().withMessage('Invalid createdById'),
 ], async (req: Request, res: Response) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
@@ -63,7 +67,7 @@ router.post('/', [
   }
 
   try {
-    const { title, description, price, isPremium } = req.body;
+    const { title, description, price, isPremium, createdById, subtopics } = req.body;
 
     const course = await prisma.course.create({
       data: {
@@ -71,6 +75,23 @@ router.post('/', [
         description,
         price: price ? parseFloat(price) : null,
         isPremium: isPremium || false,
+        createdById,
+        subtopics: {
+          create: Array.isArray(subtopics)
+            ? subtopics.map((sub: any) => ({
+                name: sub.name,
+                info: sub.info,
+                subSubtopics: {
+                  create: Array.isArray(sub.subSubtopics)
+                    ? sub.subSubtopics.map((ss: any) => ({
+                        name: ss.name,
+                        info: ss.info,
+                      }))
+                    : [],
+                },
+              }))
+            : [],
+        },
       },
       include: {
         subtopics: {

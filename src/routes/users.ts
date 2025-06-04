@@ -8,7 +8,7 @@ const router = express.Router();
 // Get all users
 router.get('/', async (req: Request, res: Response) => {
   try {
-    const users = await prisma.users.findMany({
+    const users = await prisma.user.findMany({
       select: {
         id: true,
         email: true,
@@ -28,8 +28,8 @@ router.get('/', async (req: Request, res: Response) => {
 // Get single user
 router.get('/:id', async (req: Request, res: Response) => {
   try {
-    const user = await prisma.users.findUnique({
-      where: { id: parseInt(req.params.id) },
+    const user = await prisma.user.findUnique({
+      where: { id: req.params.id },
       select: {
         id: true,
         email: true,
@@ -63,10 +63,10 @@ router.post('/', [
   }
 
   try {
-    const { email, password, role } = req.body;
+    const { id, email, password, role } = req.body;
 
     // Check if user already exists
-    const existingUser = await prisma.users.findUnique({
+    const existingUser = await prisma.user.findUnique({
       where: { email },
     });
 
@@ -77,8 +77,9 @@ router.post('/', [
     // Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    const user = await prisma.users.create({
+    const user = await prisma.user.create({
       data: {
+        id, // must be provided for UUID PK
         email,
         password: hashedPassword,
         role: role.toLowerCase(),
@@ -103,7 +104,7 @@ router.post('/', [
 
 // Update user
 router.put('/:id', [
-  param('id').isInt().withMessage('Invalid user ID'),
+  param('id').isString().withMessage('Invalid user ID'),
   body('email').isEmail().withMessage('Valid email is required'),
   body('role').isIn(['student', 'instructor', 'admin']).withMessage('Invalid role'),
   body('isVerified').isBoolean().withMessage('isVerified must be a boolean'),
@@ -117,11 +118,11 @@ router.put('/:id', [
     const { email, role, isVerified } = req.body;
 
     // Check if email is already taken by another user
-    const existingUser = await prisma.users.findFirst({
+    const existingUser = await prisma.user.findFirst({
       where: {
         email,
         NOT: {
-          id: parseInt(req.params.id),
+          id: req.params.id,
         },
       },
     });
@@ -130,8 +131,8 @@ router.put('/:id', [
       return res.status(400).json({ error: 'Email is already taken' });
     }
 
-    const user = await prisma.users.update({
-      where: { id: parseInt(req.params.id) },
+    const user = await prisma.user.update({
+      where: { id: req.params.id },
       data: {
         email,
         role: role.toLowerCase(),
@@ -156,7 +157,7 @@ router.put('/:id', [
 
 // Delete user
 router.delete('/:id', [
-  param('id').isInt().withMessage('Invalid user ID'),
+  param('id').isString().withMessage('Invalid user ID'),
 ], async (req: Request, res: Response) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
@@ -164,14 +165,56 @@ router.delete('/:id', [
   }
 
   try {
-    await prisma.users.delete({
-      where: { id: parseInt(req.params.id) },
+    await prisma.user.delete({
+      where: { id: req.params.id },
     });
 
     res.json({ message: 'User deleted successfully' });
   } catch (error) {
     console.error('Error deleting user:', error);
     res.status(500).json({ error: 'Error deleting user' });
+  }
+});
+
+// Get user role by UUID (Supabase Auth ID)
+router.get('/role/:id', async (req: Request, res: Response) => {
+  const { id } = req.params;
+  console.log('Fetching role for user ID:', id);
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id },
+      select: { role: true },
+    });
+    if (!user) {
+      console.log('User not found for ID:', id);
+      return res.status(404).json({ error: 'User not found' });
+    }
+    console.log('Found role:', user.role, 'for user ID:', id);
+    return res.json({ role: user.role });
+    
+  } catch (error) {
+    console.error('Error fetching user role:', error);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// PATCH /api/users/:id/role - update user role
+router.patch('/:id/role', async (req, res) => {
+  const { id } = req.params;
+  const { role } = req.body;
+  if (!role || !['student', 'teacher', 'admin'].includes(role)) {
+    return res.status(400).json({ error: "Role must be 'student', 'teacher', or 'admin'" });
+  }
+  try {
+    const user = await prisma.user.update({
+      where: { id },
+      data: { role },
+      select: { id: true, email: true, role: true },
+    });
+    return res.json(user);
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ error: "Internal server error" });
   }
 });
 

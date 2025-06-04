@@ -4,169 +4,274 @@ generator client {
 
 datasource db {
   provider  = "postgresql"
-  url       = env("DATABASE_URL")
+  url       = env("DATABASE_URL") 
   directUrl = env("DIRECT_URL")
 }
 
-model users {
-  id         Int         @id @default(autoincrement())
-  email      String      @unique @db.VarChar(255)
-  password   String?     @db.VarChar(255)
-  role       String      @default("student") @db.VarChar(20)
-  isVerified Boolean     @default(false)
-  createdAt  DateTime    @default(now())
-  updatedAt  DateTime    @default(now())
-  enrollments Enrollment[] // Users can still enroll in courses
-
-  UserScore UserScore[]
-  teams      TeamMember[]
+model User {
+  id                 String              @id @db.Uuid // Supabase Auth UUID
+  email              String              @unique @db.VarChar(255)
+  password           String?             @db.VarChar(255)
+  role               String              @default("student") @db.VarChar(20)
+  isVerified         Boolean             @default(false)
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @default(now())
+  enrollments        Enrollment[]
+  UserScore          UserScore[]
+  teams              TeamMember[]
+  courses            Course[]            @relation("CourseCreatedBy")
+  teacher            Teacher?
+  admin              Admin?
+  teacherRequests    TeacherRequest[]
+  enrollmentRequests EnrollmentRequest[]
+  assessments        Assessment[]        @relation("AssessmentCreatedBy")
+  studentProfile     StudentProfile?
+  teacherProfile     TeacherProfile?
+  createdHackathons   Hackathon[]        @relation("UserCreatedHackathons")
+  invitedTeamMembers TeamMember[]        @relation("InvitedBy")
 }
 
 model Course {
-  id          Int         @id @default(autoincrement())
-  title       String      @db.VarChar(255)
-  description String?
-  price       Decimal?    @db.Decimal(10, 2)
-  isPremium   Boolean     @default(false)
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @default(now())
-
-  subtopics   Subtopic[]  // Subtopics for the course
-  enrollments Enrollment[] // Enrollments for the course
+  id                 Int                 @id @default(autoincrement())
+  title              String              @db.VarChar(255)
+  description        String?
+  price              Decimal?            @db.Decimal(10, 2)
+  isPremium          Boolean             @default(false)
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @default(now())
+  createdById        String?             @db.Uuid
+  createdBy          User?               @relation("CourseCreatedBy", fields: [createdById], references: [id])
+  subtopics          Subtopic[]
+  enrollments        Enrollment[]
+  enrollmentRequests EnrollmentRequest[]
+  assessments        Assessment[]
 }
 
 model Subtopic {
-  id          Int        @id @default(autoincrement())
-  name        String
-  info        String
-  courseId    Int
-  course      Course?    @relation(fields: [courseId], references: [id], onDelete: Cascade)
-
-  subSubtopics SubSubtopic[] // Sub-subtopics for the subtopic
+  id           Int           @id @default(autoincrement())
+  name         String
+  info         String
+  courseId     Int
+  course       Course?       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  subSubtopics SubSubtopic[]
 }
 
 model SubSubtopic {
-  id          Int       @id @default(autoincrement())
-  name        String
-  info        String
-  subtopicId  Int
-  subtopic    Subtopic  @relation(fields: [subtopicId], references: [id], onDelete: Cascade)
+  id         Int      @id @default(autoincrement())
+  name       String
+  info       String
+  subtopicId Int
+  subtopic   Subtopic @relation(fields: [subtopicId], references: [id], onDelete: Cascade)
 }
 
 model Enrollment {
-  id        Int      @id @default(autoincrement())
-  userId    Int
-  courseId  Int
+  id         Int      @id @default(autoincrement())
+  userId     String   @db.Uuid
+  courseId   Int
   enrolledAt DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course     Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
 
-  user      users     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, courseId]) // Prevent duplicate enrollments
+  @@unique([userId, courseId])
 }
 
 model Assessment {
   id          Int         @id @default(autoincrement())
-  title       String      @db.VarChar(255) // Title of the assessment (e.g., "React Basics")
+  title       String      @db.VarChar(255)
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @default(now())
-
-  questions   Question[]  // Questions in the assessment
-
-  UserScore UserScore[]
+  questions   Question[]
+  UserScore   UserScore[]
+  createdById String      @db.Uuid
+  createdBy   User        @relation("AssessmentCreatedBy", fields: [createdById], references: [id])
+  courseId    Int
+  course      Course      @relation(fields: [courseId], references: [id])
 }
 
 model Question {
-  id            Int       @id @default(autoincrement())
-  text          String    @db.VarChar(500) // The question text
-  assessmentId  Int       // ID of the assessment this question belongs to
-  assessment    Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
-
-  options       Option[]  // Options for the question
+  id           Int        @id @default(autoincrement())
+  text         String     @db.VarChar(500)
+  assessmentId Int
+  assessment   Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  options      Option[]
 }
 
 model Option {
-  id          Int       @id @default(autoincrement())
-  text        String    @db.VarChar(255) // The option text
-  isCorrect   Boolean   @default(false) // Whether this option is the correct answer
-  questionId  Int       // ID of the question this option belongs to
-  question    Question  @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  id         Int      @id @default(autoincrement())
+  text       String   @db.VarChar(255)
+  isCorrect  Boolean  @default(false)
+  questionId Int
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
 }
 
 model UserScore {
-  id           Int       @id @default(autoincrement())
-  userId       Int       // ID of the user
-  assessmentId Int       // ID of the assessment
-  score        Int       // User's score (e.g., number of correct answers)
-  createdAt    DateTime  @default(now())
-
-  user         users     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id           Int        @id @default(autoincrement())
+  userId       String     @db.Uuid
+  assessmentId Int
+  score        Int
+  createdAt    DateTime   @default(now())
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   assessment   Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
 
-  @@unique([userId, assessmentId]) // Prevent duplicate scores for the same user and assessment
+  @@unique([userId, assessmentId])
 }
 
 model Hackathon {
-  id          Int           @id @default(autoincrement())
-  title       String        @db.VarChar(255)
-  description String        @db.Text
+  id          Int       @id @default(autoincrement())
+  title       String    @db.VarChar(255)
+  description String    @db.Text
   startDate   DateTime
   endDate     DateTime
-  prize       Decimal?      @db.Decimal(10, 2)
-  maxTeamSize Int          @default(4)
-  minTeamSize Int          @default(1)
-  status      String       @default("upcoming") @db.VarChar(20) // upcoming, ongoing, completed
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @default(now())
-  
-  teams       Team[]       // Teams participating in the hackathon
-  sponsors    Sponsor[]    // Sponsors of the hackathon
-  judges      Judge[]      // Judges for the hackathon
+  prize       Decimal?  @db.Decimal(10, 2)
+  maxTeamSize Int       @default(4)
+  minTeamSize Int       @default(1)
+  status      String    @default("upcoming") @db.VarChar(20)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @default(now())
+  createdById String?   @db.Uuid
+  createdBy   User?     @relation("UserCreatedHackathons", fields: [createdById], references: [id])
+  teams       Team[]
+  sponsors    Sponsor[]
+  judges      Judge[]
 }
 
 model Team {
-  id          Int         @id @default(autoincrement())
-  name        String      @db.VarChar(255)
+  id          Int          @id @default(autoincrement())
+  name        String       @db.VarChar(255)
   hackathonId Int
-  hackathon   Hackathon   @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
+  hackathon   Hackathon    @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
   members     TeamMember[]
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @default(now())
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @default(now())
+  projectSubmission ProjectSubmission?
+  status      String       @default("pending") @db.VarChar(20) // pending, approved, rejected
 
   @@unique([name, hackathonId])
 }
 
 model TeamMember {
-  id        Int      @id @default(autoincrement())
-  teamId    Int
-  userId    Int
-  role      String   @default("member") @db.VarChar(20) // leader, member
-  joinedAt  DateTime @default(now())
-  
-  team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  user      users    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id       Int      @id @default(autoincrement())
+  teamId   Int
+  userId   String   @db.Uuid
+  role     String   @default("member") @db.VarChar(20)
+  joinedAt DateTime @default(now())
+  status   String   @default("pending") @db.VarChar(20) // pending, accepted, rejected
+  invitedAt DateTime @default(now())
+  acceptedAt DateTime?
+  invitedById String? @db.Uuid
+  invitedBy   User?   @relation("InvitedBy", fields: [invitedById], references: [id])
+  team     Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([teamId, userId])
 }
 
 model Sponsor {
-  id          Int        @id @default(autoincrement())
-  name        String     @db.VarChar(255)
-  logo        String?    @db.VarChar(512)
-  website     String?    @db.VarChar(512)
+  id          Int       @id @default(autoincrement())
+  name        String    @db.VarChar(255)
+  logo        String?   @db.VarChar(512)
+  website     String?   @db.VarChar(512)
   hackathonId Int
-  hackathon   Hackathon  @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @default(now())
+  hackathon   Hackathon @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @default(now())
 }
 
 model Judge {
-  id          Int        @id @default(autoincrement())
-  name        String     @db.VarChar(255)
-  bio         String?    @db.Text
-  avatar      String?    @db.VarChar(512)
+  id          Int       @id @default(autoincrement())
+  name        String    @db.VarChar(255)
+  bio         String?   @db.Text
+  avatar      String?   @db.VarChar(512)
   hackathonId Int
-  hackathon   Hackathon  @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @default(now())
-} 
+  hackathon   Hackathon @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @default(now())
+}
+
+// Teacher table: one-to-one with User (id is UUID)
+model Teacher {
+  id        String   @id @db.Uuid // Same as User.id
+  user      User     @relation(fields: [id], references: [id])
+  createdAt DateTime @default(now())
+  // Add more teacher-specific fields if needed
+}
+
+// Admin table: one-to-one with User (id is UUID)
+model Admin {
+  id        String   @id @db.Uuid // Same as User.id
+  user      User     @relation(fields: [id], references: [id])
+  createdAt DateTime @default(now())
+  // Add more admin-specific fields if needed
+}
+
+model TeacherRequest {
+  id        Int      @id @default(autoincrement())
+  userId    String   @db.Uuid
+  status    String   @default("pending") @db.VarChar(20) // pending, approved, rejected
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId])
+}
+
+model EnrollmentRequest {
+  id        Int      @id @default(autoincrement())
+  userId    String   @db.Uuid
+  courseId  Int
+  status    String   @default("pending") @db.VarChar(20) // pending, approved, rejected
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, courseId])
+}
+
+model StudentProfile {
+  id               String   @id @db.Uuid // Same as User.id
+  user             User     @relation(fields: [id], references: [id])
+  profilePicture   String?  @db.VarChar(512)
+  phone            String?  @db.VarChar(32)
+  dob              DateTime?
+  gender           String?  @db.VarChar(16)
+  address          String?  @db.VarChar(255)
+  bio              String?  @db.Text
+  enrollmentNumber String?  @db.VarChar(64)
+  currentYear      String?  @db.VarChar(32)
+  branch           String?  @db.VarChar(64)
+  institution      String?  @db.VarChar(128)
+  achievements     String[]
+  skills           String[]
+  linkedin         String?  @db.VarChar(255)
+  portfolio        String?  @db.VarChar(255)
+}
+
+model TeacherProfile {
+  id                String   @id @db.Uuid // Same as User.id
+  user              User     @relation(fields: [id], references: [id])
+  profilePicture    String?  @db.VarChar(512)
+  phone             String?  @db.VarChar(32)
+  dob               DateTime?
+  gender            String?  @db.VarChar(16)
+  address           String?  @db.VarChar(255)
+  bio               String?  @db.Text
+  employeeId        String?  @db.VarChar(64)
+  designation       String?  @db.VarChar(64)
+  department        String?  @db.VarChar(64)
+  institution       String?  @db.VarChar(128)
+  yearsOfExperience Int?
+  qualification     String?  @db.VarChar(128)
+  researchInterests String[]
+  publications      String[]
+  linkedin          String?  @db.VarChar(255)
+  academicProfile   String?  @db.VarChar(255)
+}
+
+model ProjectSubmission {
+  id         Int      @id @default(autoincrement())
+  teamId     Int     @unique
+  githubUrl  String? @db.VarChar(255)
+  liveUrl    String? @db.VarChar(255)
+  reportUrl  String? @db.VarChar(255)
+  submittedAt DateTime @default(now())
+  team       Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+}
