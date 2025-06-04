@@ -57,7 +57,6 @@ app.use('/api/enrollments', enrollmentsRouter);
 app.use('/api/hackathons', hackathonsRouter);
 app.use('/api/topics', topicsRouter);
 app.use('/api/users', usersRouter);
-app.use('/api/payments', paymentsRouter);
 app.use('/api/teacher-requests', teacherRequestsRouter);
 app.use('/api/enrollment-requests', enrollmentRequestsRouter);
 app.use('/api/student-profile', studentProfileRouter);
