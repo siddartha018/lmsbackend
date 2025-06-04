@@ -18,6 +18,7 @@ import enrollmentRequestsRouter from './routes/enrollmentRequests';
 import studentProfileRouter from './routes/studentProfile';
 import teacherProfileRouter from './routes/teacherProfile';
 import teamsRouter from './routes/teams';
+import generateAssessmentRouter from './routes/generateAssessment';
 
 // Load environment variables
 dotenv.config();
@@ -62,6 +63,7 @@ app.use('/api/enrollment-requests', enrollmentRequestsRouter);
 app.use('/api/student-profile', studentProfileRouter);
 app.use('/api/teacher-profile', teacherProfileRouter);
 app.use('/api/teams', teamsRouter);
+app.use('/api/generate-assessment', generateAssessmentRouter);
 
 // Global error handling middleware 
 app.use((err: Error, req: express.Request, res: express.Response, next: express.NextFunction) => {

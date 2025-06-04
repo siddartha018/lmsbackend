@@ -30,10 +30,24 @@ router.post('/', [
   }
   try {
     const data = req.body;
+    // Only include fields that are present in the request
+    const updateData: any = {};
+    for (const key in data) {
+      if (data[key] !== undefined) {
+        // Convert empty strings to null for optional fields
+        if (typeof data[key] === 'string' && data[key].trim() === '') {
+          updateData[key] = null;
+        } else if (key === 'dob' && data[key]) {
+          updateData[key] = new Date(data[key]);
+        } else {
+          updateData[key] = data[key];
+        }
+      }
+    }
     const profile = await prisma.teacherProfile.upsert({
       where: { id: data.id },
-      update: { ...data },
-      create: { ...data },
+      update: updateData,
+      create: { id: data.id, ...updateData },
     });
     res.json(profile);
   } catch (error) {
