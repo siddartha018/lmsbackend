@@ -7,16 +7,25 @@ const router = express.Router();
 // Get teacher profile by userId
 router.get('/:id', async (req: Request, res: Response) => {
   try {
-    const profile = await prisma.teacherProfile.findUnique({
+    let profile = await prisma.teacherProfile.findUnique({
       where: { id: req.params.id },
     });
     if (!profile) {
-      return res.status(404).json({ error: 'Teacher profile not found' });
+      // Auto-create blank profile if not found
+      try {
+        profile = await prisma.teacherProfile.create({
+          data: { id: req.params.id },
+        });
+        console.log(`Auto-created blank teacher profile for user ${req.params.id}`);
+      } catch (createErr) {
+        console.error('Error auto-creating blank teacher profile:', createErr);
+        return res.status(500).json({ error: 'Error auto-creating blank teacher profile', details: createErr instanceof Error ? createErr.message : createErr });
+      }
     }
     res.json(profile);
   } catch (error) {
     console.error('Error fetching teacher profile:', error);
-    res.status(500).json({ error: 'Error fetching teacher profile' });
+    res.status(500).json({ error: 'Error fetching teacher profile', details: error instanceof Error ? error.message : error });
   }
 });
 
@@ -30,6 +39,7 @@ router.post('/', [
   }
   try {
     const data = req.body;
+    console.log('Incoming teacher profile data:', data); // Log incoming data
     // Only include fields that are present in the request
     const updateData: any = {};
     for (const key in data) {
@@ -52,7 +62,7 @@ router.post('/', [
     res.json(profile);
   } catch (error) {
     console.error('Error upserting teacher profile:', error);
-    res.status(500).json({ error: 'Error saving teacher profile' });
+    res.status(500).json({ error: 'Error saving teacher profile', details: error instanceof Error ? error.message : error });
   }
 });
 

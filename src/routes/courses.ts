@@ -227,4 +227,24 @@ router.get('/created-by/:userId/summary', async (req: Request, res: Response) =>
   }
 });
 
+// Get all enrollments for a specific course
+router.get('/:id/enrollments', async (req: Request, res: Response) => {
+  try {
+    const courseId = parseInt(req.params.id);
+    if (isNaN(courseId)) {
+      return res.status(400).json({ error: 'Invalid course ID' });
+    }
+    const enrollments = await prisma.enrollment.findMany({
+      where: { courseId },
+      include: {
+        user: { select: { id: true, email: true, role: true } },
+      },
+    });
+    res.json(enrollments);
+  } catch (error) {
+    console.error('Error fetching enrollments for course:', error);
+    res.status(500).json({ error: 'Error fetching enrollments for course' });
+  }
+});
+
 export default router;
