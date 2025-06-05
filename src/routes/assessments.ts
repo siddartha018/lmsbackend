@@ -28,7 +28,7 @@ router.get('/leaderboard', async (req: Request, res: Response) => {
   try {
     // Get all user scores with user details in a single query
     const leaderboard = await prisma.userScore.groupBy({
-      by: ['userId'],
+      by: ['userId', 'email'],
       _sum: {
         score: true,
       },
@@ -42,33 +42,21 @@ router.get('/leaderboard', async (req: Request, res: Response) => {
       },
     });
 
-    // Get user details for each entry
-    const leaderboardWithUsers = await Promise.all(
-      leaderboard.map(async (entry) => {
-        const user = await prisma.user.findUnique({
-          where: { id: entry.userId },
-          select: {
-            email: true,
-            role: true,
-          },
-        });
+    const leaderboardWithUsers = leaderboard.map((entry: any) => {
+      const totalScore = entry._sum?.score || 0;
+      const assessmentCount = entry._count?.assessmentId || 0;
+      const averageScore = assessmentCount > 0 
+        ? Math.round(totalScore / assessmentCount)
+        : 0;
 
-        const totalScore = entry._sum.score || 0;
-        const assessmentCount = entry._count.assessmentId;
-        const averageScore = assessmentCount > 0 
-          ? Math.round(totalScore / assessmentCount)
-          : 0;
-
-        return {
-          userId: entry.userId,
-          userEmail: user?.email || '',
-          userRole: user?.role || 'student',
-          totalScore,
-          assessmentCount,
-          averageScore,
-        };
-      })
-    );
+      return {
+        userId: entry.userId,
+        userEmail: entry.email,
+        totalScore,
+        assessmentCount,
+        averageScore,
+      };
+    });
 
     res.json(leaderboardWithUsers);
   } catch (error) {
@@ -270,15 +258,19 @@ router.post('/submit', [
     let correctAnswers = 0;
     let totalQuestions = assessment.questions.length;
 
-    assessment.questions.forEach(question => {
+    assessment.questions.forEach((question: any) => {
       const selectedOptionId = selectedOptions[question.id];
       if (selectedOptionId) {
-        const selectedOption = question.options.find(opt => opt.id === selectedOptionId);
+        const selectedOption = question.options.find((opt: any) => opt.id === selectedOptionId);
         if (selectedOption && selectedOption.isCorrect) {
           correctAnswers++;
         }
       }
     });
+
+    // Fetch user email
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    const userEmail = user?.email || '';
 
     // Save the score to the UserScore table
     const userScore = await prisma.userScore.upsert({
@@ -290,11 +282,13 @@ router.post('/submit', [
       },
       update: {
         score: correctAnswers,
+        email: userEmail,
       },
       create: {
         userId: userId,
         assessmentId: assessmentId,
         score: correctAnswers,
+        email: userEmail,
       },
     });
 
@@ -326,7 +320,7 @@ router.get('/student/:userId', [
       where: { userId },
       select: { courseId: true },
     });
-    const courseIds = enrollments.map(e => e.courseId);
+    const courseIds = enrollments.map((e: any) => e.courseId);
     if (courseIds.length === 0) {
       return res.json([]);
     }
@@ -380,7 +374,7 @@ router.get('/:id/leaderboard', async (req, res) => {
       take: 10,
       include: { user: { select: { email: true, id: true } } },
     });
-    res.json(scores.map((s, i) => ({
+    res.json(scores.map((s: any, i: number) => ({
       rank: i + 1,
       userId: s.userId,
       email: s.user.email,
@@ -403,16 +397,14 @@ router.get('/global/leaderboard', async (req, res) => {
     });
 
     const leaderboardWithUsers = await Promise.all(
-      leaderboard.map(async (entry) => {
+      leaderboard.map(async (entry: any) => {
         const user = await prisma.user.findUnique({
           where: { id: entry.userId },
           select: { email: true, role: true },
         });
-
         const totalScore = entry._sum.score || 0;
         const assessmentCount = entry._count.assessmentId;
         const averageScore = assessmentCount > 0 ? Math.round(totalScore / assessmentCount) : 0;
-
         return {
           userId: entry.userId,
           userEmail: user?.email || '',

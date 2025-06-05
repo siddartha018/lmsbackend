@@ -172,4 +172,26 @@ router.delete('/:id', [
   }
 });
 
+// Get all courses created by a specific teacher
+router.get('/created-by/:userId', async (req: Request, res: Response) => {
+  try {
+    const { userId } = req.params;
+    const courses = await prisma.course.findMany({
+      where: { createdById: userId },
+      include: {
+        subtopics: {
+          include: {
+            subSubtopics: true,
+          },
+        },
+        enrollments: true,
+      },
+    });
+    res.json(courses);
+  } catch (error) {
+    console.error('Error fetching teacher courses:', error);
+    res.status(500).json({ error: 'Error fetching teacher courses' });
+  }
+});
+
 export default router;

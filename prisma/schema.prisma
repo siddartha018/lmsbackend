@@ -107,6 +107,7 @@ model Option {
 model UserScore {
   id           Int        @id @default(autoincrement())
   userId       String     @db.Uuid
+  email        String     @db.VarChar(255)
   assessmentId Int
   score        Int
   createdAt    DateTime   @default(now())
