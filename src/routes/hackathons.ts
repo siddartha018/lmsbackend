@@ -60,6 +60,33 @@ router.get('/:id', async (req: Request, res: Response) => {
   }
 });
 
+// Get all hackathons created by a specific teacher
+router.get('/created-by/:userId', async (req: Request, res: Response) => {
+  try {
+    const { userId } = req.params;
+    const hackathons = await prisma.hackathon.findMany({
+      where: { createdById: userId },
+      include: {
+        teams: {
+          include: {
+            members: {
+              include: {
+                user: true,
+              },
+            },
+          },
+        },
+        sponsors: true,
+        judges: true,
+      },
+    });
+    res.json(hackathons);
+  } catch (error) {
+    console.error('Error fetching teacher hackathons:', error);
+    res.status(500).json({ error: 'Error fetching teacher hackathons' });
+  }
+});
+
 // Create hackathon
 router.post('/', [
   body('title').notEmpty().withMessage('Title is required'),
