@@ -130,4 +130,31 @@ router.delete('/:id', [
   }
 });
 
+// Get all enrollments for courses created by a specific teacher
+router.get('/by-teacher/:userId', async (req: Request, res: Response) => {
+  try {
+    const { userId } = req.params;
+    // Find all courses created by this teacher
+    const courses = await prisma.course.findMany({
+      where: { createdById: userId },
+      select: { id: true },
+    });
+    const courseIds = courses.map((c: { id: number }) => c.id);
+    // Find all enrollments for these courses
+    const enrollments = await prisma.enrollment.findMany({
+      where: { courseId: { in: courseIds } },
+      include: {
+        course: true,
+        user: {
+          select: { id: true, email: true, role: true },
+        },
+      },
+    });
+    res.json(enrollments);
+  } catch (error) {
+    console.error('Error fetching enrollments for teacher:', error);
+    res.status(500).json({ error: 'Error fetching enrollments for teacher' });
+  }
+});
+
 export default router;

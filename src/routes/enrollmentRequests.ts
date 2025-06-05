@@ -46,7 +46,7 @@ router.get("/", async (req, res) => {
         where: { createdById: String(teacherId) },
         select: { id: true },
       });
-      const courseIds = courses.map(c => c.id);
+      const courseIds = courses.map((c: { id: number }) => c.id);
       // Find all pending requests for these courses
       const requests = await prisma.enrollmentRequest.findMany({
         where: {
@@ -77,12 +77,12 @@ router.get("/", async (req, res) => {
   }
 });
 
-// PATCH /api/enrollment-requests/:id (approve)
+// PATCH /api/enrollment-requests/:id (approve or reject)
 router.patch("/:id", async (req, res) => {
   const { id } = req.params;
-  const { status } = req.body; // 'approved'
-  if (!status || status !== "approved") {
-    return res.status(400).json({ error: "Status must be 'approved'" });
+  const { status } = req.body; // 'approved' or 'rejected'
+  if (!status || (status !== "approved" && status !== "rejected")) {
+    return res.status(400).json({ error: "Status must be 'approved' or 'rejected'" });
   }
   try {
     // Update the request
@@ -91,18 +91,21 @@ router.patch("/:id", async (req, res) => {
       data: { status },
       include: { user: true, course: true },
     });
-    // Create Enrollment if not already present
-    const existing = await prisma.enrollment.findFirst({
-      where: { userId: request.userId, courseId: request.courseId },
-    });
-    if (!existing) {
-      await prisma.enrollment.create({
-        data: {
-          userId: request.userId,
-          courseId: request.courseId,
-        },
+    if (status === "approved") {
+      // Create Enrollment if not already present
+      const existing = await prisma.enrollment.findFirst({
+        where: { userId: request.userId, courseId: request.courseId },
       });
+      if (!existing) {
+        await prisma.enrollment.create({
+          data: {
+            userId: request.userId,
+            courseId: request.courseId,
+          },
+        });
+      }
     }
+    // If rejected, do nothing else
     return res.json(request);
   } catch (error) {
     console.error(error);
