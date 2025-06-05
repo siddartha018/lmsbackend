@@ -194,4 +194,37 @@ router.get('/created-by/:userId', async (req: Request, res: Response) => {
   }
 });
 
+// Get summary for a teacher: courses, enrollments, unique users
+router.get('/created-by/:userId/summary', async (req: Request, res: Response) => {
+  try {
+    const { userId } = req.params;
+    // Get all courses created by this teacher
+    const courses = await prisma.course.findMany({
+      where: { createdById: userId },
+      include: {
+        subtopics: { include: { subSubtopics: true } },
+      },
+    });
+    const courseIds = courses.map((c: { id: number }) => c.id);
+    // Get all enrollments for these courses
+    const enrollments = await prisma.enrollment.findMany({
+      where: { courseId: { in: courseIds } },
+      include: {
+        user: { select: { id: true, email: true } },
+        course: true,
+      },
+    });
+    // Get unique users from enrollments
+    const userMap: Record<string, { id: string; email: string }> = {};
+    enrollments.forEach((enr: any) => {
+      if (enr.user) userMap[enr.user.id] = enr.user;
+    });
+    const users = Object.values(userMap);
+    res.json({ courses, enrollments, users });
+  } catch (error) {
+    console.error('Error fetching teacher summary:', error);
+    res.status(500).json({ error: 'Error fetching teacher summary' });
+  }
+});
+
 export default router;
