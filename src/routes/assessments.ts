@@ -423,4 +423,32 @@ router.get('/global/leaderboard', async (req, res) => {
   }
 });
 
+// Get leaderboard for a specific assessment
+router.get('/leaderboard/:assessmentId', async (req: Request, res: Response) => {
+  try {
+    const assessmentId = parseInt(req.params.assessmentId);
+    if (isNaN(assessmentId)) {
+      return res.status(400).json({ error: 'Invalid assessment ID' });
+    }
+    const scores = await prisma.userScore.findMany({
+      where: { assessmentId },
+      orderBy: { score: 'desc' },
+      include: {
+        user: { select: { id: true, email: true, role: true } },
+      },
+    });
+    const leaderboard = scores.map((entry) => ({
+      userId: entry.userId,
+      userEmail: entry.email,
+      userRole: entry.user?.role,
+      score: entry.score,
+      createdAt: entry.createdAt,
+    }));
+    res.json(leaderboard);
+  } catch (error) {
+    console.error('Error fetching assessment leaderboard:', error);
+    res.status(500).json({ error: 'Error fetching assessment leaderboard' });
+  }
+});
+
 export default router;
