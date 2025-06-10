@@ -4,9 +4,9 @@
   "description": "Backend for Learning Management System",
   "main": "src/index.ts",
   "scripts": {
-    "start": "ts-node src/index.ts",
-    "dev": "nodemon --exec ts-node src/index.ts",
-    "build": "tsc",
+    "start": "node init && ts-node src/index.ts",
+    "dev": "node init && nodemon --exec ts-node src/index.ts",
+    "build": "node init && tsc",
     "postinstall": "prisma generate",
     "vercel-build": "tsc"
   },
@@ -26,6 +26,7 @@
     "groq-sdk": "^0.23.0",
     "helmet": "^7.1.0",
     "morgan": "^1.10.0",
+    "node-fetch": "^3.3.2",
     "stripe": "^18.0.0"
   },
   "devDependencies": {
